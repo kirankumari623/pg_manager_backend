@@ -6,7 +6,7 @@ import { AuthPayload, verifyToken } from "../lib/jwt";
 import { ensureSubscription, subscriptionState } from "../lib/subscription";
 
 // Even when an owner's subscription has ended, these stay open so they can log in, see their plan and pay.
-const OPEN_WHEN_EXPIRED = ["/api/auth", "/api/subscription"];
+const OPEN_WHEN_EXPIRED = ["/api/auth", "/api/subscription", "/api/devices"];
 const READ_ONLY_METHODS = ["GET", "HEAD", "OPTIONS"];
 
 // Requires a valid "Authorization: Bearer <token>" header.

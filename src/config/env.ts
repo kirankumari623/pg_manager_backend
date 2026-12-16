@@ -17,6 +17,13 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
 
+  // Push notifications. "console" prints them in the terminal (no setup), "fcm" sends them through Firebase.
+  PUSH_PROVIDER: z.enum(["console", "fcm"]).default("console"),
+  // Local: path to the service-account .json file from the Firebase console.
+  FIREBASE_SERVICE_ACCOUNT_PATH: z.string().optional(),
+  // Hosting: the same file, base64 encoded (so it fits in one environment variable).
+  FIREBASE_SERVICE_ACCOUNT_BASE64: z.string().optional(),
+
   // The daily automation job. Default: every day at 9:00 AM India time.
   SCHEDULER_ENABLED: z
     .string()
@@ -40,6 +47,13 @@ const envSchema = z.object({
     if (value.CORS_ORIGIN.trim() === "*") {
       console.warn("Warning: CORS_ORIGIN is '*' (any website may call the API). Fine for testing; restrict it later.");
     }
+  }
+  if (value.PUSH_PROVIDER === "fcm" && !value.FIREBASE_SERVICE_ACCOUNT_PATH && !value.FIREBASE_SERVICE_ACCOUNT_BASE64) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["FIREBASE_SERVICE_ACCOUNT_PATH"],
+      message: "Set FIREBASE_SERVICE_ACCOUNT_PATH (or FIREBASE_SERVICE_ACCOUNT_BASE64) when PUSH_PROVIDER=fcm",
+    });
   }
   if (value.EMAIL_PROVIDER === "smtp") {
     for (const key of ["SMTP_HOST", "SMTP_USER", "SMTP_PASS"] as const) {

@@ -7,6 +7,7 @@ import { asyncHandler } from "../../utils/asyncHandler";
 import { validateBody } from "../../middleware/validate";
 import { authenticate, orgIdOf, requireRole } from "../../middleware/auth";
 import { commentSchema, commentsInclude } from "./complaints.shared";
+import { pushToTenant } from "../../lib/push";
 
 // What owners and staff use to handle tenants' complaints.
 // (Tenants raise and follow their own complaints through /api/me/complaints.)
@@ -123,6 +124,13 @@ complaintsRouter.patch(
         comments: commentsInclude,
       },
     });
+    if (complaint && req.body.status) {
+      pushToTenant(complaint.tenant.id, {
+        title: "Complaint update",
+        body: `"${complaint.title}" is now ${req.body.status.replace("_", " ").toLowerCase()}`,
+        data: { type: "COMPLAINT", complaintId: complaint.id },
+      });
+    }
     res.json({ complaint });
   })
 );
@@ -134,13 +142,18 @@ complaintsRouter.post(
   asyncHandler(async (req, res) => {
     const complaint = await prisma.complaint.findFirst({
       where: { id: req.params.id, organizationId: orgIdOf(req) },
-      select: { id: true },
+      select: { id: true, tenantId: true, title: true },
     });
     if (!complaint) throw HttpError.notFound("Complaint not found");
 
     const comment = await prisma.complaintComment.create({
       data: { complaintId: complaint.id, authorId: req.auth!.userId, authorRole: req.auth!.role, body: req.body.body },
       select: { id: true, authorRole: true, body: true, createdAt: true, author: { select: { name: true } } },
+    });
+    pushToTenant(complaint.tenantId, {
+      title: "New reply on your complaint",
+      body: `"${complaint.title}": ${String(req.body.body).slice(0, 100)}`,
+      data: { type: "COMPLAINT", complaintId: complaint.id },
     });
     res.status(201).json({ comment });
   })
