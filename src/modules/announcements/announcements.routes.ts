@@ -8,6 +8,7 @@ import { validateBody } from "../../middleware/validate";
 import { authenticate, orgIdOf, requireRole } from "../../middleware/auth";
 import { dateOnly } from "../../utils/dateInput";
 import { startOfTodayIST } from "../../utils/dates";
+import { pushToStayingTenants } from "../../lib/push";
 import { emailAnnouncement } from "./announcements.service";
 
 // Notices from the owner. Tenants read them through GET /api/me/announcements.
@@ -81,6 +82,8 @@ announcementsRouter.post(
       data: { ...data, organizationId, createdById: req.auth!.userId },
       include,
     });
+
+    pushToStayingTenants(organizationId, { title: announcement.title, body: announcement.body.slice(0, 120), data: { type: "ANNOUNCEMENT", announcementId: announcement.id } }, announcement.propertyId);
 
     // The notice is saved first, so a mail problem never loses it.
     const email = sendEmail ? await emailAnnouncement(organizationId, announcement.id) : undefined;

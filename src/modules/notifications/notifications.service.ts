@@ -3,6 +3,7 @@ import { prisma } from "../../lib/prisma";
 import { emailProvider } from "../../lib/email";
 import { billEmail, receiptEmail } from "../../lib/emailTemplates";
 import { startOfTodayIST } from "../../utils/dates";
+import { pushToTenant } from "../../lib/push";
 
 const OPEN_STATUSES: BillStatus[] = [BillStatus.UNPAID, BillStatus.PARTIAL];
 
@@ -75,6 +76,15 @@ export async function deliverEmail(args: {
 export async function sendBillEmail(bill: BillForEmail, kind: "BILL" | "REMINDER"): Promise<SendResult> {
   if (bill.status === BillStatus.PAID) return { status: "SKIPPED", reason: "Bill is already paid" };
   if (bill.status === BillStatus.CANCELLED) return { status: "SKIPPED", reason: "Bill is cancelled" };
+
+  // The phone alert goes out even when the tenant has no email address.
+  const balance = bill.amount.minus(bill.paidAmount).toFixed(2);
+  pushToTenant(bill.tenant.id, {
+    title: kind === "REMINDER" ? "Payment reminder" : "New bill",
+    body: `Rs ${balance} due on ${bill.dueDate.toISOString().slice(0, 10)}`,
+    data: { type: kind, billId: bill.id },
+  });
+
   if (!bill.tenant.email) return { status: "SKIPPED", reason: "Tenant has no email address" };
 
   // The tenant's other unpaid charges that are overdue or due by the end of the month this bill

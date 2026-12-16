@@ -8,6 +8,7 @@ import { validateBody } from "../../middleware/validate";
 import { orgIdOf } from "../../middleware/auth";
 import { commentSchema, commentsInclude } from "../complaints/complaints.shared";
 import { ownTenant } from "./ownTenant";
+import { pushToOwnerTeam } from "../../lib/push";
 
 // A tenant's own complaints. Mounted under /api/me/complaints (login and TENANT role are
 // already checked by the parent router). Every query includes the tenant's id, so one
@@ -56,6 +57,11 @@ meComplaintsRouter.post(
         propertyId: stay?.bed.room.propertyId ?? null,
         roomNumber: stay?.bed.room.roomNumber ?? null,
       },
+    });
+    pushToOwnerTeam(organizationId, {
+      title: "New complaint",
+      body: `${tenant.name}: ${complaint.title}`,
+      data: { type: "COMPLAINT", complaintId: complaint.id },
     });
     res.status(201).json({ complaint });
   })
@@ -111,7 +117,7 @@ meComplaintsRouter.post(
 
     const complaint = await prisma.complaint.findFirst({
       where: { id: req.params.id, tenantId: tenant.id, organizationId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, title: true },
     });
     if (!complaint) throw HttpError.notFound("Complaint not found");
     if (complaint.status === ComplaintStatus.CLOSED) throw HttpError.conflict("This complaint is closed");
@@ -119,6 +125,11 @@ meComplaintsRouter.post(
     const comment = await prisma.complaintComment.create({
       data: { complaintId: complaint.id, authorId: req.auth!.userId, authorRole: req.auth!.role, body: req.body.body },
       select: { id: true, authorRole: true, body: true, createdAt: true, author: { select: { name: true } } },
+    });
+    pushToOwnerTeam(organizationId, {
+      title: "Tenant replied on a complaint",
+      body: `${tenant.name} on "${complaint.title}": ${String(req.body.body).slice(0, 100)}`,
+      data: { type: "COMPLAINT", complaintId: complaint.id },
     });
     res.status(201).json({ comment });
   })

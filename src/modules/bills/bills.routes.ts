@@ -8,6 +8,7 @@ import { validateBody } from "../../middleware/validate";
 import { authenticate, orgIdOf, requireRole } from "../../middleware/auth";
 import { startOfTodayIST } from "../../utils/dates";
 import { generateRentBills } from "./bills.service";
+import { pushToTenant } from "../../lib/push";
 
 // Bills are the charges (rent, electricity...). Payments are the money received.
 // A bill's status moves: UNPAID -> PARTIAL -> PAID. "Overdue" is not a status;
@@ -267,6 +268,11 @@ billsRouter.post(
       return { payment, bill: freshBill };
     });
 
+    pushToTenant(result.payment.tenantId, {
+      title: "Payment received",
+      body: `Rs ${result.payment.amount.toString()} received. Receipt ${result.payment.receiptNumber}`,
+      data: { type: "PAYMENT", paymentId: result.payment.id, billId: result.bill.id },
+    });
     res.status(201).json({ payment: result.payment, bill: withDerived(result.bill) });
   })
 );

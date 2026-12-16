@@ -25,6 +25,9 @@ import { complaintsRouter } from "./modules/complaints/complaints.routes";
 import { announcementsRouter } from "./modules/announcements/announcements.routes";
 import { subscriptionRouter } from "./modules/subscription/subscription.routes";
 import { adminRouter } from "./modules/admin/admin.routes";
+import { publicRouter } from "./modules/public/public.routes";
+import { enquiriesRouter } from "./modules/enquiries/enquiries.routes";
+import { devicesRouter } from "./modules/devices/devices.routes";
 import { internalRouter } from "./modules/internal/internal.routes";
 
 // Slows down password guessing: at most 20 login/signup tries per IP every 15 minutes.
@@ -70,6 +73,9 @@ export function createApp() {
   app.use("/api/auth/login", authLimiter);
   app.use("/api/auth/signup", authLimiter);
   app.use("/api/auth", authRouter);
+  app.use("/api/devices", devicesRouter);
+  app.use("/api/public", publicRouter);
+  app.use("/api/enquiries", enquiriesRouter);
   app.use("/api/properties", propertiesRouter);
   app.use("/api/rooms", roomsRouter);
   app.use("/api/beds", bedsRouter);

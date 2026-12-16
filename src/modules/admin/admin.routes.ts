@@ -68,9 +68,9 @@ adminRouter.get(
       rows.push({ ...rest, owner: users[0] ?? null, properties: _count.properties, tenants: _count.tenants, subscription: describeSubscription(sub) });
     }
 
-    const count = (s: string) => rows.filter((r: any) => r.subscription.status === s).length;
+    const count = (s: string) => rows.filter((r:any) => r.subscription.status === s).length;
     res.json({
-      organizations: status ? rows.filter((r: any) => r.subscription.status === status) : rows,
+      organizations: status ? rows.filter((r:any) => r.subscription.status === status) : rows,
       counts: { total: rows.length, trialing: count("TRIALING"), active: count("ACTIVE"), expired: count("EXPIRED") },
     });
   })

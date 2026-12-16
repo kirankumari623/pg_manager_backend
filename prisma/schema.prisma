@@ -40,6 +40,19 @@ enum TenantStatus {
   CHECKED_OUT
 }
 
+// Who a PG accepts. Shown to people searching for a room.
+enum PropertyGender {
+  ANY
+  MALE_ONLY
+  FEMALE_ONLY
+}
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
 enum Gender {
   MALE
   FEMALE
@@ -57,6 +70,7 @@ model Organization {
 
   users      User[]
   properties Property[]
+  enquiries  Enquiry[]
   rooms      Room[]
   beds       Bed[]
   tenants    Tenant[]
@@ -102,8 +116,23 @@ model User {
   recordedSubscriptionPayments SubscriptionPayment[]
   complaintComments ComplaintComment[]
   createdAnnouncements Announcement[]
+  deviceTokens DeviceToken[]
 
   @@index([organizationId])
+}
+
+// A phone that can receive push notifications (Firebase Cloud Messaging). One user can have several.
+model DeviceToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  platform  String   // "android" | "ios"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Property {
@@ -115,16 +144,47 @@ model Property {
   state          String?
   pincode        String?
   isActive       Boolean  @default(true)
+
+  // Public listing: when isListed is true, people can find this PG in the search (no login needed).
+  isListed       Boolean        @default(false)
+  locality       String?        // area / neighbourhood, e.g. "Gandhi Nagar"
+  description    String?
+  genderPolicy   PropertyGender @default(ANY)
+  amenities      String[]       @default([]) // e.g. ["WiFi", "Meals", "Laundry"]
+  contactPhone   String?        // shown on the listing; leave empty to take enquiries only
+
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  enquiries      Enquiry[]
   rooms          Room[]
   expenses       Expense[]
   complaints     Complaint[]
   announcements  Announcement[]
 
   @@index([organizationId])
+  @@index([isListed, city])
+}
+
+// Someone who found the PG in the search and left their details. No login needed to send one.
+model Enquiry {
+  id             String        @id @default(cuid())
+  organizationId String
+  propertyId     String
+  name           String
+  phone          String
+  email          String?
+  message        String?
+  status         EnquiryStatus @default(NEW)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  property       Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+  @@index([propertyId])
 }
 
 model Room {
