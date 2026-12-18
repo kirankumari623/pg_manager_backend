@@ -39,7 +39,7 @@ async function step(name, expected, fn, after) {
   try {
     const r = await fn();
     const okStatus = Array.isArray(expected) ? expected.includes(r.status) : r.status === expected;
-    if (!okStatus) throw new Error(`expected HTTP ${expected}, got ${r.status}: ${JSON.stringify(r.data).slice(0, 200)}`);
+    if (!okStatus) throw new Error(`expected HTTP ${expected}, got ${r.status}: ${JSON.stringify(r.data).slice(0, 600)}`);
     if (after) await after(r.data);
     passed++;
     console.log(`  PASS  ${name}`);
@@ -241,8 +241,10 @@ async function main() {
   section("Notice and check-out");
   await step("Give notice", 200, () => call("POST", `/api/stays/${ctx.stayId}/notice`, { token: ctx.owner, body: { expectedCheckOutDate: inDays(10) } }));
   await step("Cancel notice", 200, () => call("POST", `/api/stays/${ctx.stayId}/cancel-notice`, { token: ctx.owner }));
-  await step("Check-out with an unpaid bill still reports dues", 200, () =>
-    call("POST", `/api/stays/${ctx.stayId}/check-out`, { token: ctx.owner, body: { depositRefunded: 6000, depositDeduction: 0, notes: "E2E check-out" } }),
+  await step("Check-out is refused while money is still owed (409)", 409, () =>
+    call("POST", `/api/stays/${ctx.stayId}/check-out`, { token: ctx.owner, body: { depositRefunded: 6000, depositDeduction: 0 } }));
+  await step("Check-out works when the owner confirms the dues", 200, () =>
+    call("POST", `/api/stays/${ctx.stayId}/check-out`, { token: ctx.owner, body: { depositRefunded: 6000, depositDeduction: 0, notes: "E2E check-out", confirmOutstandingDues: true } }),
     (d) => { need("outstandingDues" in d, "no outstandingDues field"); });
   await step("Bed is free again", 200, () => call("GET", `/api/beds?status=AVAILABLE&propertyId=${ctx.propertyId}`, { token: ctx.owner }),
     (d) => need((d.beds || []).some((b) => b.id === ctx.bedId), "bed not available after check-out"));
